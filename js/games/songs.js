@@ -1,7 +1,7 @@
 import { ART } from '../art.js';
 import { pick, standings } from '../logic.js';
 import { load, save, drop, isStrings } from '../store.js';
-import { h, screen, button, iconButton, intro, chip, playersEditor, loadPlayers, scoreTable, ask } from '../ui.js';
+import { h, screen, button, iconButton, intro, chip, playersStep, loadPlayers, scoreTable, ask, countdown, celebrate } from '../ui.js';
 import { SONGS, CHALLENGES } from '../data/songs.js';
 
 const MIN = 2, MAX = 10, SECONDS = 30, KEY = 'songs-game', OWN = 'vostri';
@@ -14,9 +14,9 @@ const valid = s => PHASES.includes(s.phase) && isStrings(s.players) && s.players
 export default function mount(root, home) {
   let s = load(KEY, null, valid);
   if (s?.phase === 'sing') s = { ...s, phase: 'ready' };
-  let ticker, shown = false;
+  let clock, shown = false;
 
-  const stop = () => { clearInterval(ticker); ticker = undefined; };
+  const stop = () => { clock?.stop(); clock = undefined; };
   const go = patch => { stop(); s = { ...s, ...patch }; save(KEY, s); render(); };
   const quit = async () => {
     if (await ask('Interrompere la partita?', 'I punti fatti finora andranno persi.', 'Interrompi', 'Continua a giocare')) { stop(); drop(KEY); home(); }
@@ -46,7 +46,7 @@ export default function mount(root, home) {
   function setup() {
     let packs = loadPacks(), rounds = load('songs-rounds', 3, v => [3, 5, 8].includes(v));
     const begin = button('Inizia', () => start(loadPlayers(), rounds, packs));
-    const need = h('p', { class: 'hint center' });
+    const step = playersStep({ min: MIN, max: MAX, begin });
     const packChips = h('div', { class: 'chips' }), roundChips = h('div', { class: 'chips' });
     const drawChips = () => {
       packChips.replaceChildren(...packNames().map(p => chip(p === OWN ? 'I vostri versi' : SONGS[p].label, packs.includes(p), () => {
@@ -64,18 +64,12 @@ export default function mount(root, home) {
           `Ha ${SECONDS} secondi per cantare le parole giuste.`,
           'Il gruppo fa da giuria: se è andata bene, un punto.',
         ]),
-        playersEditor({
-          max: MAX, onchange: p => {
-            const ok = p.length >= MIN && p.length <= MAX;
-            begin.disabled = !ok;
-            need.textContent = p.length > MAX ? `Qui si gioca al massimo in ${MAX}.` : ok ? '' : `Servono almeno ${MIN} giocatori.`;
-          },
-        }),
+        step.editor,
         h('h2', {}, 'Canzoni'), packChips,
         button('Aggiungi i vostri versi', versesScreen, 'ghost'),
         h('h2', {}, 'Canzoni a testa'), roundChips,
       ],
-      actions: [need, begin],
+      actions: [step.need, begin],
     });
   }
 
@@ -115,38 +109,29 @@ export default function mount(root, home) {
       if (turn >= n * s.rounds) go({ phase: 'end', scores, turn });
       else go({ phase: 'ready', scores, turn, ...newSong(s.packs) });
     };
-    const time = h('div', { class: 'time', role: 'timer' }, String(SECONDS)), fill = h('span'), over = h('p', { class: 'hint center', role: 'status' });
+    const over = h('p', { class: 'hint center', role: 'status' });
     const solution = h('div');
     const drawSolution = () => solution.replaceChildren(shown ? h('p', { class: 'solution' }, s.song.next) : button('Mostra come continua', () => { shown = true; drawSolution(); }, 'ghost'));
     if (singing && s.song.next) drawSolution();
+    if (singing) clock = countdown(SECONDS, () => { over.textContent = 'Tempo scaduto. Com\'è andata?'; navigator.vibrate?.([120, 80, 240]); });
 
     screen(root, {
+      still: singing,
       bar: [iconButton('close', 'Interrompi la partita', quit), h('span', { class: 'bar-title' }, `Giro ${round} di ${s.rounds}`)],
       body: [
         h('p', { class: 'lead turn' }, 'Canta ', h('strong', {}, who)),
         h('div', { class: 'song' }, h('h1', {}, s.song.title), s.song.artist && h('p', {}, s.song.artist)),
         h('p', { class: 'challenge' }, s.song.start ? `Continua da qui: «${s.song.start}»` : s.challenge),
-        singing && [time, h('div', { class: 'meter', 'aria-hidden': 'true' }, fill), over, solution],
+        singing && [clock.nodes, over, solution],
       ],
       actions: singing
         ? h('div', { class: 'row even' }, button('Sbagliata', () => answer(false), 'ghost'), button('Giusta', () => answer(true)))
         : [button('Fai partire il tempo', () => go({ phase: 'sing' })), button('Cambia canzone', () => go(newSong(s.packs)), 'ghost')],
     });
-
-    if (!singing) return;
-    const deadline = Date.now() + SECONDS * 1000;
-    const tick = () => {
-      const left = Math.max(0, deadline - Date.now()), secs = Math.ceil(left / 1000);
-      time.textContent = String(secs);
-      time.classList.toggle('late', secs <= 5);
-      fill.style.transform = `scaleX(${left / (SECONDS * 1000)})`;
-      if (!left) { stop(); over.textContent = 'Tempo scaduto. Com\'è andata?'; navigator.vibrate?.([120, 80, 240]); }
-    };
-    ticker = setInterval(tick, 100);
-    tick();
   }
 
   function end() {
+    if (s.scores.some(x => x > 0)) celebrate();
     const rows = standings(s.players, s.scores), top = rows.filter(r => r.place === 1).map(r => r.name);
     const title = rows[0].score === 0 ? 'Meglio restare sotto la doccia' : top.length === 1 ? `Vince ${top[0]}` : `Pari merito: ${top.join(', ')}`;
     screen(root, {

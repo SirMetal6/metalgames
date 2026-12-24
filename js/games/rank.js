@@ -1,7 +1,7 @@
 import { ART, ICON } from '../art.js';
 import { pick, toggleRank, scoreRanking, standings } from '../logic.js';
 import { load, save, drop, isStrings } from '../store.js';
-import { h, screen, button, iconButton, intro, playersEditor, loadPlayers, scoreTable, ask } from '../ui.js';
+import { h, screen, button, iconButton, intro, playersStep, loadPlayers, scoreTable, ask, countUp, celebrate } from '../ui.js';
 import { QUESTIONS } from '../data/rank.js';
 
 const MIN = 3, MAX = 10, KEY = 'rank-game';
@@ -16,6 +16,7 @@ export default function mount(root, home) {
   // Dopo una ricarica l'ordine segreto non deve comparire: si torna al passaggio del telefono.
   if (s?.phase === 'rank') s = { ...s, phase: 'pass' };
 
+  let tapped = -1; // riga appena toccata: solo il suo numero si anima
   const go = patch => { s = { ...s, ...patch }; save(KEY, s); render(); };
   const quit = async () => {
     if (await ask('Interrompere la partita?', 'I punti fatti finora andranno persi.', 'Interrompi', 'Continua a giocare')) { drop(KEY); home(); }
@@ -34,7 +35,7 @@ export default function mount(root, home) {
 
   function setup() {
     const begin = button('Inizia', () => start());
-    const need = h('p', { class: 'hint center' });
+    const step = playersStep({ min: MIN, max: MAX, begin });
     screen(root, {
       bar: iconButton('back', 'Torna ai giochi', home),
       body: [
@@ -43,15 +44,9 @@ export default function mount(root, home) {
           'Poi passa il telefono: gli altri provano a ricostruire il suo ordine.',
           'Ogni posizione giusta vale un punto. Alla fine si scopre chi è il più prevedibile.',
         ]),
-        playersEditor({
-          max: MAX, onchange: p => {
-            const ok = p.length >= MIN && p.length <= MAX;
-            begin.disabled = !ok;
-            need.textContent = p.length > MAX ? `Qui si gioca al massimo in ${MAX}.` : ok ? '' : `Servono almeno ${MIN} giocatori.`;
-          },
-        }),
+        step.editor,
       ],
-      actions: [need, begin],
+      actions: [step.need, begin],
     });
   }
 
@@ -64,8 +59,9 @@ export default function mount(root, home) {
   /** Si toccano i nomi in ordine: primo tocco, primo posto. */
   function ordering(field, turnText, help, confirmLabel, next, extra) {
     const order = s[field], full = order.length === s.players.length;
-    const set = value => { const y = scrollY; go({ [field]: value }); scrollTo(0, y); };
+    const set = value => { const y = scrollY; go({ [field]: value }); tapped = -1; scrollTo(0, y); };
     screen(root, {
+      still: tapped >= 0,
       bar: bar(turnText),
       body: [
         h('h1', { class: 'question' }, s.question),
@@ -75,8 +71,8 @@ export default function mount(root, home) {
           return h('button', {
             type: 'button', class: 'order-row', 'aria-pressed': String(at >= 0), 'data-i': i,
             'aria-label': at >= 0 ? `${name}, posizione ${at + 1}. Tocca per togliere.` : `${name}, senza posizione`,
-            onclick: () => { set(toggleRank(order, i)); root.querySelector(`[data-i="${i}"]`)?.focus({ preventScroll: true }); },
-          }, h('span', { class: 'badge' }, at >= 0 ? String(at + 1) : ''), h('span', {}, name));
+            onclick: () => { tapped = i; set(toggleRank(order, i)); root.querySelector(`[data-i="${i}"]`)?.focus({ preventScroll: true }); },
+          }, h('span', { class: i === tapped ? 'badge pop' : 'badge' }, at >= 0 ? String(at + 1) : ''), h('span', {}, name));
         })),
         extra,
       ],
@@ -89,12 +85,12 @@ export default function mount(root, home) {
     screen(root, {
       bar: bar(`Turno ${s.turn + 1} di ${n}`),
       body: [
-        h('div', { class: 'big-score' }, h('strong', {}, String(points)), h('span', {}, `su ${n} posizioni giuste`)),
+        h('div', { class: 'big-score' }, countUp(points), h('span', {}, `su ${n} posizioni giuste`)),
         h('h1', { class: 'question' }, s.question),
         h('p', { class: 'hint' }, `L'ordine scelto da ${s.players[s.turn]}:`),
         h('ol', { class: 'reveal' }, s.secret.map((p, i) => {
           const hit = p === s.guess[i];
-          return h('li', { class: hit ? 'hit' : '' }, h('span', { class: 'badge' }, String(i + 1)),
+          return h('li', { class: hit ? 'hit' : '', style: `--i:${i}` }, h('span', { class: 'badge' }, String(i + 1)),
             h('span', { class: 'who' }, s.players[p], !hit && h('small', {}, `Voi avete detto ${s.players[s.guess[i]]}`)),
             hit && h('span', { class: 'mark', svg: ICON.check, role: 'img', 'aria-label': 'Indovinato' }));
         })),
@@ -106,12 +102,13 @@ export default function mount(root, home) {
   }
 
   function end() {
+    if (s.scores.some(x => x > 0)) celebrate();
     const n = s.players.length, total = s.scores.reduce((a, b) => a + b, 0), pct = Math.round(100 * total / (n * n));
     const rows = standings(s.players, s.scores), top = rows.filter(r => r.place === 1);
     screen(root, {
       bar: iconButton('close', 'Torna ai giochi', () => { drop(KEY); home(); }),
       body: [
-        h('div', { class: 'big-score' }, h('strong', {}, `${pct}%`), h('span', {}, 'di posizioni indovinate')),
+        h('div', { class: 'big-score' }, countUp(pct, '%'), h('span', {}, 'di posizioni indovinate')),
         h('h1', {}, pct >= 60 ? 'Vi conoscete fin troppo bene' : pct >= 30 ? 'Vi conoscete abbastanza' : 'Ma vi siete mai parlati?'),
         h('p', { class: 'lead' }, total === 0 ? 'Nessuna posizione giusta in tutta la partita.' : top.length === 1 ? `Il voto più prevedibile è quello di ${top[0].name}.` : `I voti più prevedibili: ${top.map(r => r.name).join(', ')}.`),
         scoreTable(rows, x => `${x} su ${n}`),

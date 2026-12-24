@@ -14,10 +14,11 @@ export default function mount(root, home) {
 
   const pool = () => chosen.flatMap(k => SHEEP[k].prompts);
 
-  function setup() {
+  function setup(still = false) {
     const all = chosen.length === KEYS.length;
-    const choose = next => { chosen = next; save('sheep-categories', chosen); const y = scrollY; setup(); scrollTo(0, y); };
+    const choose = next => { chosen = next; save('sheep-categories', chosen); const y = scrollY; setup(true); scrollTo(0, y); };
     screen(root, {
+      still,
       bar: iconButton('back', 'Torna ai giochi', home),
       body: [
         intro(ART.sheep, 'Holy Sheep', [
@@ -47,16 +48,16 @@ export default function mount(root, home) {
     note = r.restarted ? 'Le avevate viste tutte: si ricomincia.' : '';
   }
 
-  function play() {
+  function play(back = false) {
     const [before, after] = history[at].split('___');
     screen(root, {
-      tone: 'red',
-      bar: [iconButton('close', 'Torna alle categorie', setup), h('span', { class: 'bar-title' }, CATEGORY.get(history[at]))],
-      body: h('div', { class: 'prompt' },
+      tone: 'red', still: true,
+      bar: [iconButton('close', 'Torna alle categorie', () => setup()), h('span', { class: 'bar-title' }, CATEGORY.get(history[at]))],
+      body: h('div', { class: back ? 'prompt deal back' : 'prompt deal' },
         h('p', { class: 'prompt-text' }, before, h('span', { class: 'blank', role: 'img', 'aria-label': 'spazio vuoto' }), after),
         note && h('p', { class: 'prompt-note' }, note)),
       actions: h('div', { class: 'row' },
-        iconButton('back', 'Frase precedente', () => { at--; note = ''; play(); }, { disabled: at === 0 }),
+        iconButton('back', 'Frase precedente', () => { at--; note = ''; play(true); }, { disabled: at === 0 }),
         button('Prossima frase', () => { if (at < history.length - 1) { at++; note = ''; } else draw(); play(); }, 'light')),
     });
   }
