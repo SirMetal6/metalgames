@@ -1,10 +1,12 @@
 // Prima la rete, così gli aggiornamenti arrivano subito; se manca o è lenta, la copia salvata.
-const CACHE = 'metalgames-v1';
+const CACHE = 'metalgames-v3';
 const FILES = [
-  './', 'index.html', 'css/style.css', 'manifest.webmanifest',
+  './', 'index.html', 'css/style.css', 'css/motion.css', 'manifest.webmanifest',
   'js/app.js', 'js/ui.js', 'js/art.js', 'js/store.js', 'js/logic.js',
   'js/games/sheep.js', 'js/games/rank.js', 'js/games/songs.js',
+  'js/games/impostor.js', 'js/games/bomb.js', 'js/games/taboo.js', 'js/games/cards.js',
   'js/data/sheep.js', 'js/data/rank.js', 'js/data/songs.js',
+  'js/data/impostor.js', 'js/data/bomb.js', 'js/data/taboo.js', 'js/data/never.js', 'js/data/prefer.js',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
