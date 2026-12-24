@@ -41,3 +41,9 @@ export function standings(names, scores) {
     .map((name, i) => ({ name, score: scores[i], place: 1 + scores.filter(s => s > scores[i]).length }))
     .sort((a, b) => b.score - a.score);
 }
+
+/** Estrae `count` indici distinti tra `players` giocatori. */
+export function chooseImpostors(players, count, rand = Math.random) {
+  const left = Array.from({ length: players }, (_, i) => i);
+  return Array.from({ length: count }, () => left.splice(Math.floor(rand() * left.length), 1)[0]);
+}
