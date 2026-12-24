@@ -1,9 +1,15 @@
 // macOS: /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m tests/run.js
 // Node:  node tests/run.js
-import { pick, toggleRank, scoreRanking, checkName, standings } from '../js/logic.js';
+import { pick, toggleRank, scoreRanking, checkName, standings, chooseImpostors } from '../js/logic.js';
 import { SHEEP } from '../js/data/sheep.js';
 import { QUESTIONS } from '../js/data/rank.js';
 import { SONGS, CHALLENGES } from '../js/data/songs.js';
+
+import { WORDS } from '../js/data/impostor.js';
+import { TOPICS } from '../js/data/bomb.js';
+import { TABOO } from '../js/data/taboo.js';
+import { NEVER } from '../js/data/never.js';
+import { PREFER } from '../js/data/prefer.js';
 
 const log = typeof print === 'function' ? print : console.log;
 let failed = 0;
@@ -41,5 +47,12 @@ const songs = Object.values(SONGS).flatMap(p => p.songs);
 eq('canzoni complete', songs.filter(s => s.length !== 2 || !s[0] || !s[1]), []);
 eq('canzoni uniche', dup(songs.map(s => s.join('|'))), []);
 eq('sfide presenti', CHALLENGES.length > 3, true);
+log(`     impostore: ${WORDS.length}, bomba: ${TOPICS.length}, vietate: ${TABOO.length}, non ho mai: ${NEVER.length}, preferisci: ${PREFER.length}`);
+eq('impostore: parole uniche con categoria', [dup(WORDS), WORDS.filter(w => w.split('|').length !== 2)], [[], []]);
+eq('bomba: temi unici', dup(TOPICS), []);
+eq('vietate: uniche, con quattro divieti', [dup(TABOO.map(t => t.word)), TABOO.filter(t => new Set(t.banned).size !== 4 || t.banned.includes(t.word.toLowerCase())).map(t => t.word)], [[], []]);
+eq('non ho mai: frasi uniche e ben formate', [dup(NEVER), NEVER.filter(n => !/^Non (ho|sono) mai /.test(n))], [[], []]);
+eq('preferisci: due scelte diverse', [dup(PREFER.map(p => p.join('|'))), PREFER.filter(p => p.length !== 2 || p[0] === p[1])], [[], []]);
+eq('impostori: numero giusto e distinti', [chooseImpostors(3, 1).length, new Set(chooseImpostors(8, 2)).size, chooseImpostors(4, 2, () => 0)], [1, 2, [0, 1]]);
 log(failed ? `${failed} test falliti` : 'Tutti i test passano');
 if (failed) throw new Error('test falliti');
