@@ -1,0 +1,64 @@
+/* Tutte le animazioni stanno qui. Con "riduci movimento" attivo restano spente. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Ingresso delle schermate: gli elementi salgono uno dopo l'altro. */
+  .enter > *, .enter .game { animation: rise .5s cubic-bezier(.2, .9, .3, 1) backwards; }
+  .enter > :nth-child(2) { animation-delay: .05s; } .enter > :nth-child(3) { animation-delay: .1s; }
+  .enter > :nth-child(4) { animation-delay: .15s; } .enter > :nth-child(n+5) { animation-delay: .2s; }
+  .enter > .games { animation: none; }
+  .enter .game { animation-delay: calc(.06s * var(--n, 1)); }
+  @keyframes rise { from { transform: translateY(26px); opacity: 0; } }
+
+  /* La frase nuova arriva come una carta; quella precedente torna da sinistra. */
+  .deal { --from: 1; animation: deal .4s cubic-bezier(.2, 1.2, .4, 1) backwards; }
+  .deal.back { --from: -1; }
+  @keyframes deal { from { transform: translateX(calc(var(--from) * 70px)) rotate(calc(var(--from) * 4deg)); opacity: 0; } }
+  .deal .blank { transform-origin: left; animation: draw .45s .25s cubic-bezier(.2, .8, .3, 1) backwards; }
+  @keyframes draw { from { transform: translateY(-.06em) scaleX(0); } }
+
+  .pop, .players li:last-child { animation: pop .4s var(--spring) backwards; }
+  @keyframes pop { from { transform: scale(.6); opacity: .3; } }
+
+  /* Risultati, una riga alla volta. */
+  .reveal li, .scores li { animation: rise .45s calc(.25s + var(--i, 0) * .09s) cubic-bezier(.2, .9, .3, 1) backwards; }
+  .reveal .mark { animation: pop .4s calc(.55s + var(--i, 0) * .09s) var(--spring) backwards; }
+
+  .time { animation: pop .4s var(--spring) backwards; }
+  .time.late { animation: beat 1s ease-in-out infinite; }
+  @keyframes beat { 15% { transform: scale(1.14); } 40% { transform: scale(1); } }
+
+  dialog[open] { animation: pop .35s var(--spring); }
+  dialog[open]::backdrop { animation: fade .25s; }
+  @keyframes fade { from { opacity: 0; } }
+
+  /* Illustrazioni: movimenti piccoli e lenti. */
+  .a-nod, .a-blink, .a-hop, .a-bar, .a-swing, .a-tilt, .a-look, .a-spark, .a-strike { transform-box: fill-box; transform-origin: center; }
+  .a-nod { animation: nod 3.6s ease-in-out infinite; }
+  @keyframes nod { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(2px); } }
+  .a-blink { animation: blink 4.2s infinite; }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+  .a-hop { transform-origin: bottom; animation: hop 2.8s ease-in-out infinite; }
+  @keyframes hop { 0%, 60%, 100% { transform: none; } 75% { transform: translateY(-7px) rotate(-6deg); } 88% { transform: translateY(0) scaleY(.88); } }
+  .a-bar { animation: bar .9s ease-in-out infinite alternate; }
+  .a-bar:nth-child(2) { animation-delay: -.5s; } .a-bar:nth-child(3) { animation-delay: -.2s; } .a-bar:nth-child(4) { animation-delay: -.7s; } .a-bar:nth-child(5) { animation-delay: -.35s; } .a-bar:nth-child(6) { animation-delay: -.6s; }
+  @keyframes bar { from { transform: scaleY(.45); } to { transform: scaleY(1.05); } }
+  .a-tilt { transform-origin: bottom; animation: nod 4s ease-in-out infinite; } .a-tilt.late { animation-delay: -2s; }
+  .a-look { animation: look 4s ease-in-out infinite; }
+  @keyframes look { 0%, 30%, 100% { transform: none; } 40%, 58% { transform: translateX(-5px); } 68%, 88% { transform: translateX(5px); } }
+  .a-spark { animation: spark .5s ease-in-out infinite alternate; }
+  @keyframes spark { from { transform: scale(.7) rotate(-15deg); } to { transform: scale(1.15) rotate(20deg); } }
+  .a-strike { transform-origin: left; animation: strike 3.4s ease-in-out infinite; }
+  @keyframes strike { 0%, 70%, 100% { transform: scaleX(1); } 80% { transform: scaleX(.12); } }
+
+  /* La bomba trema a tempo con il ticchettio. */
+  .bomb svg { transform-origin: 50% 70%; animation: throb var(--pace, 1s) ease-in-out infinite; }
+  @keyframes throb { 0%, 100% { transform: scale(1) rotate(-3deg); } 20% { transform: scale(1.1) rotate(3deg); } 50% { transform: scale(.98) rotate(1deg); } }
+  .flash { animation: flash .6s ease-out; }
+  @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+  .boom .prompt-text { transform-origin: left; animation: boom .7s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+  @keyframes boom { from { transform: scale(3) rotate(-12deg); opacity: 0; } }
+  .a-swing { animation: swing 3s ease-in-out infinite; }
+  @keyframes swing { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg); } }
+}
+
+.picks { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+.picks i { position: absolute; top: 0; width: 18px; } .picks svg { display: block; }
